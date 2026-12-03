@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#173f30">
+  <meta name="description" content="Protótipo privado de equipamentos para água, campo e informática em Vila Elim, Moju, Pará.">
+  <title>Elim Equipamentos | Vila Elim, Moju – PA</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body id="inicio">
+  <a class="skip-link" href="#catalogo">Pular para o catálogo</a>
+  <div class="demo-banner">
+    <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>
+    <span><strong>Protótipo privado</strong><span class="demo-dot">·</span> Preços e estoque demonstrativos</span>
+  </div>
+  <header class="header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#inicio" aria-label="Elim Equipamentos, início">
+        <span class="brand-mark"><svg aria-hidden="true" viewBox="0 0 40 40" fill="none"><path d="M7 23l8-10 6 7 4-5 8 8M7 28c3.7-2.5 6.8-2.5 10.4 0 3.6 2.4 6.5 2.4 10.1 0 2-1.4 3.8-1.8 5.5-1.7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="27.5" cy="10.5" r="2.2" fill="#edb764"/></svg></span>
+        <span class="brand-text"><strong>Elim</strong><small>Equipamentos</small></span>
+      </a>
+      <nav class="top-nav" aria-label="Navegação principal">
+        <a class="nav-catalog" href="#catalogo">Catálogo</a>
+        <button type="button" class="nav-code" id="open-code" aria-label="Conferir código"><svg class="icon" aria-hidden="true"><use href="#i-scan"></use></svg><span>Conferir <span class="code-word">código</span></span></button>
+      </nav>
+      <button type="button" class="btn btn-dark cart-trigger" id="open-cart">
+        <svg class="icon" aria-hidden="true"><use href="#i-bag"></use></svg><span class="cart-label">Carrinho</span><span class="cart-count" id="cart-count">0</span>
+      </button>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="hero" aria-labelledby="hero-title">
+      <img class="hero-photo" src="assets/rio-hero.webp" alt="" fetchpriority="high">
+      <div class="hero-content">
+        <p class="location"><svg class="icon" aria-hidden="true"><use href="#i-pin"></use></svg> VILA ELIM <span>·</span> MOJU, PA</p>
+        <h1 id="hero-title">Do rio ao campo.</h1>
+        <p class="hero-description">Equipamentos para água, campo e informática, pensados para o dia a dia em Vila Elim.</p>
+        <a class="btn btn-gold" href="#catalogo">Explorar catálogo</a>
+      </div>
+    </section>
+
+    <section class="catalog" id="catalogo" aria-labelledby="catalog-title">
+      <div class="catalog-heading">
+        <div>
+          <h2 id="catalog-title">Catálogo</h2>
+          <p>Produtos, preços e fotos ilustrativos.</p>
+        </div>
+        <label class="search">
+          <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+          <span class="sr-only">Buscar produto ou código</span>
+          <input type="search" id="search" placeholder="Buscar produto ou código…" autocomplete="off">
+        </label>
+      </div>
+      <div class="catalog-filters">
+        <div class="categories" role="group" aria-label="Categorias">
+          <button type="button" data-category="all" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-grid"></use></svg> Todos</button>
+          <button type="button" data-category="water" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-water"></use></svg> Água</button>
+          <button type="button" data-category="field" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-field"></use></svg> Campo</button>
+          <button type="button" data-category="tech" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-tech"></use></svg> Informática</button>
+        </div>
+        <div class="filter-options">
+          <label class="stock-filter"><input type="checkbox" id="only-stock"> Só em estoque</label>
+          <label class="select-label"><span class="sr-only">Ordenar produtos</span><select id="sort"><option value="featured">Ordem do catálogo</option><option value="asc">Menor preço</option><option value="desc">Maior preço</option><option value="name">Nome (A–Z)</option></select><svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></label>
+        </div>
+      </div>
+      <p class="result-count" id="result-count" role="status"></p>
+      <div class="product-grid" id="products"></div>
+      <div class="empty-catalog" id="empty-catalog" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+        <h3>Nenhum produto encontrado</h3>
+        <p>Busque por outro termo ou ajuste os filtros.</p>
+        <button type="button" class="btn btn-outline" id="clear-filters">Limpar filtros</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div><strong>Elim Equipamentos</strong><span>Vila Elim, Moju – PA</span></div>
+      <button type="button" class="text-button" id="open-reset">Restaurar dados de exemplo</button>
+    </div>
+  </footer>
+  <div id="toast" class="toast" role="status" aria-atomic="true"></div>
+
+  <dialog class="drawer" id="cart-dialog" aria-labelledby="cart-title">
+    <div class="dialog-header">
+      <div><h2 id="cart-title">Seu carrinho</h2><p>Compra demonstrativa</p></div>
+      <button type="button" class="icon-button" data-close aria-label="Fechar carrinho"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
+    </div>
+    <div class="cart-body" id="cart-body"></div>
+    <div id="cart-bottom" class="cart-bottom"></div>
+  </dialog>
+
+  <dialog class="modal" id="code-dialog" aria-labelledby="code-title">
+    <div class="dialog-header">
+      <div><h2 id="code-title">Conferir código</h2><p>Consulte o produto, o preço e o estoque de exemplo.</p></div>
+      <button type="button" class="icon-button" data-close aria-label="Fechar conferência"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
+    </div>
+    <div class="modal-body">
+      <form id="code-form">
+        <label for="code-input">Código do produto (SKU ou código de barras)</label>
+        <div class="code-fields">
+          <input type="text" id="code-input" placeholder="Ex.: AGU-001" autocomplete="off" spellcheck="false" maxlength="40" required autofocus>
+          <button type="submit" class="btn btn-dark">Conferir</button>
+        </div>
+      </form>
+      <div class="code-examples"><span>Testar com um exemplo</span><button type="button" data-demo-code="AGU-001">AGU-001</button><button type="button" data-demo-code="2900000000032">2900000000032</button></div>
+      <div class="code-result" id="code-result" aria-live="polite" aria-atomic="true"></div>
+    </div>
+  </dialog>
+
+  <dialog class="modal reset-modal" id="reset-dialog" aria-labelledby="reset-title">
+    <div class="dialog-header">
+      <div><h2 id="reset-title">Restaurar a demonstração?</h2><p>O carrinho será esvaziado e o estoque voltará às quantidades iniciais deste navegador.</p></div>
+      <button type="button" class="icon-button" data-close aria-label="Fechar confirmação"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
+    </div>
+    <div class="modal-body modal-actions">
+      <button type="button" class="btn btn-outline" data-close>Cancelar</button>
+      <button type="button" class="btn btn-dark" id="confirm-reset">Restaurar</button>
+    </div>
+  </dialog>
+
+  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v2"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.4"/></symbol>
+    <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l1 13H4L5 8Zm4 2V6a3 3 0 0 1 6 0v4"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 8V4h4m10 0h4v4M3 16v4h4m10 0h4v-4M7 8v8m4-8v8m2.5-8v8M17 8v8"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4 4"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></symbol>
+    <symbol id="i-water" viewBox="0 0 24 24"><path d="M3 9c3 0 3-2 6-2s3 2 6 2 3-2 6-2M3 14c3 0 3-2 6-2s3 2 6 2 3-2 6-2M3 19c3 0 3-2 6-2s3 2 6 2 3-2 6-2"/></symbol>
+    <symbol id="i-field" viewBox="0 0 24 24"><path d="M2 19 9 6l7 13H2Zm14 0h6l-5-9-3 5M7 10l2 2 2-2"/></symbol>
+    <symbol id="i-tech" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+  </svg>
+</body>
+</html>
