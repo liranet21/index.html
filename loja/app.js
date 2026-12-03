@@ -17,12 +17,19 @@ const productsBySku = new Map(products.map(product => [product.sku, product]));
 const lookup = new Map(products.flatMap(product => [[cleanCode(product.sku), product], [product.barcode, product]]));
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const money = cents => currency.format(cents / 100);
+const orderDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Belem' });
+const fulfillment = {
+  pickup: { label: 'Retirada na loja', fee: 0 },
+  delivery: { label: 'Entrega local', fee: 1000 },
+};
+const storeWhatsApp = '5591985805514';
 const storageKey = 'elim-equipamentos-demo-v1';
 const $ = id => document.getElementById(id);
 
 const controls = {
   search: $('search'), onlyStock: $('only-stock'), sort: $('sort'), products: $('products'),
   cart: $('cart-dialog'), cartBody: $('cart-body'), cartBottom: $('cart-bottom'), cartTitle: $('cart-title'),
+  cartCaption: $('cart-caption'),
   cartTrigger: $('open-cart'), code: $('code-dialog'), codeInput: $('code-input'), codeResult: $('code-result'),
   reset: $('reset-dialog'), toast: $('toast'),
 };
@@ -31,6 +38,7 @@ let state = readState();
 let category = 'all';
 let cartView = 'cart';
 let reviewedCart = '';
+let checkoutDetails = null;
 let receipt = null;
 let toastTimer;
 
@@ -101,16 +109,17 @@ function stockLabel(product) {
 function productCard(product) {
   const inCart = state.cart[product.sku] || 0;
   const available = remaining(product);
-  const buttonText = available === 0 ? 'Esgotado' : inCart >= available ? 'Limite no carrinho' : 'Adicionar';
+  const buttonText = available === 0 ? 'Esgotado' : 'Adicionar';
+  const purchase = inCart > 0 ? quantityControls(product, inCart) :
+    '<button type="button" class="btn btn-dark" data-more="' + product.sku + '" aria-label="' + buttonText + ': ' + product.name + '"' +
+    (available === 0 ? ' disabled' : '') + '>' + (available ? icon('plus') : '') + buttonText + '</button>';
   return '<article class="product-card" data-product="' + product.sku + '">' +
     '<div class="product-media">' + photo(product, 'product-photo') +
       '<span class="tag tag-' + product.category + '">' + categories[product.category] + '</span></div>' +
     '<div class="product-content">' +
       '<h3 tabindex="-1">' + product.name + '</h3><p class="product-description">' + product.description + '</p>' +
       '<div class="product-meta"><span>SKU ' + product.sku + '</span>' + stockLabel(product) + '</div>' +
-      '<div class="product-purchase"><strong class="price">' + money(product.price) + '</strong>' +
-      '<button type="button" class="btn btn-dark" data-add="' + product.sku + '" aria-label="' + buttonText + ': ' + product.name + '"' +
-        (inCart >= available ? ' disabled' : '') + '>' + (inCart < available ? icon('plus') : '') + buttonText + '</button></div>' +
+      '<div class="product-purchase"><strong class="price">' + money(product.price) + '</strong>' + purchase + '</div>' +
     '</div></article>';
 }
 
@@ -157,44 +166,144 @@ function updateCartCount() {
   controls.cartTrigger.setAttribute('aria-label', 'Carrinho, ' + label);
 }
 
-function renderCartLine({ product, quantity }) {
-  return '<article class="cart-line">' + photo(product, '', 'eager') +
-    '<div><h3>' + product.name + '</h3><p class="cart-line-price">' + money(product.price) + ' por unidade</p>' +
-    '<div class="cart-line-controls"><div class="qty">' +
+function quantityControls(product, quantity) {
+  return '<div class="qty">' +
       '<button type="button" data-minus="' + product.sku + '" aria-label="Diminuir quantidade de ' + product.name + '">' + icon('minus') + '</button>' +
       '<span aria-label="Quantidade">' + quantity + '</span>' +
       '<button type="button" data-more="' + product.sku + '" aria-label="Aumentar quantidade de ' + product.name + '"' +
-        (quantity >= remaining(product) ? ' disabled' : '') + '>' + icon('plus') + '</button></div>' +
+        (quantity >= remaining(product) ? ' disabled' : '') + '>' + icon('plus') + '</button></div>';
+}
+
+function renderCartLine({ product, quantity }) {
+  return '<article class="cart-line">' + photo(product, '', 'eager') +
+    '<div><h3>' + product.name + '</h3><p class="cart-line-price">' + money(product.price) + ' por unidade</p>' +
+    '<div class="cart-line-controls">' + quantityControls(product, quantity) +
       '<button type="button" class="text-button" data-remove="' + product.sku + '" aria-label="Remover ' + product.name + '">Remover</button>' +
       '<strong class="cart-line-total">' + money(quantity * product.price) + '</strong></div></div></article>';
 }
 
+function orderTotals(subtotal, method) {
+  const fee = fulfillment[method].fee;
+  return '<dl class="order-totals"><div><dt>Subtotal</dt><dd>' + money(subtotal) + '</dd></div>' +
+    '<div><dt>' + (method === 'pickup' ? 'Retirada' : 'Frete de exemplo') + '</dt><dd>' +
+    (fee ? money(fee) : 'Grátis') + '</dd></div>' +
+    '<div class="order-total"><dt>Total simulado</dt><dd>' + money(subtotal + fee) + '</dd></div></dl>';
+}
+
+function orderSummary(items, details) {
+  const section = document.createElement('section');
+  section.className = 'order-summary';
+  section.innerHTML = '<h3>Itens do pedido</h3><ul class="order-items">' +
+    items.map(({ product, quantity }) =>
+      '<li><div><strong>' + quantity + ' × ' + product.name + '</strong><small>SKU ' +
+      product.sku + ' · ' + money(product.price) + ' por unidade</small></div><strong>' +
+      money(product.price * quantity) + '</strong></li>'
+    ).join('') + '</ul>' + orderTotals(cartTotal(items), details.method) +
+    '<div class="order-info"><div><h3>Cliente</h3><p data-order-contact></p></div>' +
+    '<div><h3>' + fulfillment[details.method].label + '</h3><p data-order-location></p></div>' +
+    '<div><h3>Pagamento</h3><p>Pix simulado</p></div></div>';
+  section.querySelector('[data-order-contact]').textContent = details.name + '\n' + details.phone;
+  section.querySelector('[data-order-location]').textContent = details.method === 'delivery'
+    ? [details.address, details.landmark, 'Vila Elim, Moju – PA'].filter(Boolean).join('\n')
+    : 'Elim Equipamentos\nVila Elim, Moju – PA';
+  return section;
+}
+
+function renderCheckoutForm() {
+  controls.cartBody.replaceChildren($('checkout-template').content.cloneNode(true));
+  const form = $('checkout-form');
+  if (checkoutDetails) {
+    for (const field of ['name', 'phone', 'method', 'address', 'landmark']) {
+      form.elements.namedItem(field).value = checkoutDetails[field];
+    }
+  }
+  $('delivery-option-fee').textContent = 'Frete demo · ' + money(fulfillment.delivery.fee);
+  controls.cartBottom.innerHTML = '<div id="checkout-estimate" aria-live="polite"></div>' +
+    '<button class="btn btn-dark" type="submit" form="checkout-form">Revisar pedido</button>' +
+    '<button class="text-button" type="button" data-checkout="back">Voltar ao carrinho</button>';
+  updateCheckoutEstimate(form);
+}
+
+function updateCheckoutEstimate(form) {
+  const method = form.elements.namedItem('method').value;
+  $('delivery-fields').hidden = method !== 'delivery';
+  $('delivery-fields').disabled = method !== 'delivery';
+  $('checkout-estimate').innerHTML = totalRow('Total simulado', cartTotal(cartItems()) + fulfillment[method].fee);
+}
+
+function orderWhatsAppLink({ code, items, details }) {
+  const { label, fee } = fulfillment[details.method];
+  const subtotal = cartTotal(items);
+  const location = details.method === 'delivery'
+    ? ['Endereço: ' + details.address, details.landmark && 'Referência: ' + details.landmark, 'Vila Elim, Moju – PA'].filter(Boolean)
+    : ['Elim Equipamentos · Vila Elim, Moju – PA'];
+  const message = [
+    'Olá, Elim Equipamentos! Segue meu pedido de teste ' + code + '.',
+    '',
+    'Cliente: ' + details.name,
+    'WhatsApp: ' + details.phone,
+    '',
+    'Itens do pedido',
+    ...items.map(({ product, quantity }) =>
+      '• ' + quantity + ' × ' + product.name + ' (' + product.sku + ') — ' + money(product.price * quantity)
+    ),
+    '',
+    label,
+    ...location,
+    '',
+    'Subtotal: ' + money(subtotal),
+    details.method === 'delivery' ? 'Frete de exemplo: ' + money(fee) : 'Retirada grátis',
+    'Total simulado: ' + money(subtotal + fee),
+    'Pagamento: Pix simulado',
+  ].join('\n');
+  const link = new URL('https://wa.me/' + storeWhatsApp);
+  link.searchParams.set('text', message);
+  return link.href;
+}
+
+function renderReceipt() {
+  controls.cartBody.innerHTML = '<article class="order-receipt"><header class="receipt-banner">' + icon('check') +
+    '<div><p>Elim Equipamentos</p><h3 tabindex="-1">Pedido simulado</h3><strong class="receipt-code">' +
+    receipt.code + '</strong><p>' + orderDate.format(receipt.createdAt) + ' · Nenhuma cobrança efetuada</p></div></header></article>';
+  controls.cartBody.querySelector('.order-receipt').append(orderSummary(receipt.items, receipt.details));
+  controls.cartBottom.innerHTML =
+    '<a id="order-whatsapp" class="btn btn-dark" target="_blank" rel="noopener noreferrer" aria-describedby="whatsapp-note">Enviar pedido pelo WhatsApp</a>' +
+    '<p class="checkout-whatsapp-note" id="whatsapp-note">Revise a mensagem de teste no WhatsApp e toque em Enviar.</p>' +
+    '<div class="receipt-secondary-actions">' +
+      '<button type="button" class="btn btn-outline" data-checkout="print">Imprimir ou salvar em PDF</button>' +
+      '<button type="button" class="btn btn-outline" data-close>Voltar ao catálogo</button></div>';
+  $('order-whatsapp').href = orderWhatsAppLink(receipt);
+}
+
 function renderCart() {
   const items = cartItems();
-  const total = cartTotal(items);
+  if (!items.length && cartView !== 'success') cartView = 'cart';
+  if (controls.cart.dataset.view !== cartView) controls.cartBody.scrollTop = 0;
+  controls.cart.dataset.view = cartView;
+  controls.cartCaption.textContent = 'Compra demonstrativa';
   if (cartView === 'success') {
-    controls.cartTitle.textContent = 'Compra simulada';
-    controls.cartBody.innerHTML = '<div class="receipt">' + icon('check') +
-      '<h3 tabindex="-1">Simulação concluída</h3><p>Total simulado de <strong>' + money(receipt.total) +
-      '</strong>. Nenhuma cobrança foi efetuada.</p><strong class="receipt-code">Referência ' + receipt.code +
-      '</strong><p>O estoque demonstrativo foi atualizado neste navegador.</p></div>';
-    controls.cartBottom.innerHTML = '<button type="button" class="btn btn-dark" data-close>Voltar ao catálogo</button>';
+    controls.cartTitle.textContent = 'Resumo do pedido';
+    renderReceipt();
+    return;
+  }
+  if (cartView === 'details') {
+    controls.cartTitle.textContent = 'Dados do pedido';
+    renderCheckoutForm();
+    return;
+  }
+  if (cartView === 'review') {
+    controls.cartTitle.textContent = 'Revise seu pedido';
+    controls.cartCaption.textContent = 'Confira os itens e a forma de recebimento';
+    controls.cartBody.replaceChildren(orderSummary(items, checkoutDetails));
+    if (cartSnapshot() !== reviewedCart) {
+      controls.cartBody.insertAdjacentHTML('afterbegin', '<p class="cart-note" role="status">O carrinho mudou. Confira os novos valores antes de confirmar.</p>');
+      reviewedCart = cartSnapshot();
+    }
+    controls.cartBottom.innerHTML = '<button type="button" class="btn btn-dark" data-checkout="confirm">Confirmar pedido simulado</button>' +
+      '<button type="button" class="text-button" data-checkout="edit">Editar dados</button>';
     return;
   }
 
-  if (cartView === 'review' && items.length > 0) {
-    controls.cartTitle.textContent = 'Revisar simulação';
-    controls.cartBody.innerHTML = '<div class="cart-review">' + items.map(({ product, quantity }) =>
-      '<article class="cart-line"><div><h3>' + product.name + '</h3><p class="cart-line-price">' + quantity + ' × ' +
-      money(product.price) + '</p></div><strong>' + money(product.price * quantity) + '</strong></article>'
-    ).join('') + '<div class="cart-note"><p><strong>Retirada simulada em Vila Elim</strong></p><p>Sem cobrança e sem coleta de dados pessoais.</p></div></div>';
-    controls.cartBottom.innerHTML = totalRow('Total simulado', total) +
-      '<button type="button" class="btn btn-dark" data-checkout="confirm">Confirmar simulação</button>' +
-      '<button type="button" class="text-button" data-checkout="back">Voltar ao carrinho</button>';
-    return;
-  }
-
-  cartView = 'cart';
   controls.cartTitle.textContent = 'Seu carrinho';
   if (items.length === 0) {
     controls.cartBody.innerHTML = '<div class="cart-empty">' + icon('bag') +
@@ -204,8 +313,8 @@ function renderCart() {
     return;
   }
   controls.cartBody.innerHTML = items.map(renderCartLine).join('');
-  controls.cartBottom.innerHTML = totalRow('Subtotal', total) +
-    '<button type="button" class="btn btn-dark" data-checkout="review">Simular compra</button>';
+  controls.cartBottom.innerHTML = totalRow('Subtotal', cartTotal(items)) +
+    '<button type="button" class="btn btn-dark" data-checkout="details">Continuar pedido</button>';
 }
 
 function totalRow(label, total) {
@@ -242,15 +351,17 @@ function updateQuantity(product, delta) {
 }
 
 controls.products.addEventListener('click', event => {
-  const button = event.target.closest('[data-add]');
+  const button = event.target.closest('[data-more], [data-minus]');
   if (!button) return;
-  const product = productsBySku.get(button.dataset.add);
-  const added = updateQuantity(product, 1);
+  const [action, sku] = Object.entries(button.dataset)[0];
+  const product = productsBySku.get(sku);
+  const added = updateQuantity(product, action === 'more' ? 1 : -1);
   renderCatalog();
   updateCartCount();
   const card = controls.products.querySelector('[data-product="' + product.sku + '"]');
-  (card?.querySelector('button:not(:disabled)') || card?.querySelector('h3'))?.focus({ preventScroll: true });
-  showToast(added ? product.name + ' adicionado ao carrinho.' : 'Quantidade máxima em estoque atingida.');
+  const nextButton = card?.querySelector('[data-' + action + ']:not(:disabled)') || card?.querySelector('button:not(:disabled)');
+  (nextButton || card?.querySelector('h3'))?.focus({ preventScroll: true });
+  if (action === 'more') showToast(added ? product.name + ' adicionado ao carrinho.' : 'Quantidade máxima em estoque atingida.');
 });
 
 categoryButtons.forEach(button => button.addEventListener('click', () => {
@@ -279,6 +390,15 @@ controls.cartTrigger.addEventListener('click', () => {
 });
 
 controls.cartBody.addEventListener('click', event => {
+  if (event.target.closest('[data-fill-example]')) {
+    const form = $('checkout-form');
+    form.elements.namedItem('name').value = 'Cliente Exemplo';
+    form.elements.namedItem('phone').value = '(91) 90000-0000';
+    form.elements.namedItem('address').value = 'Ramal de exemplo, s/n';
+    form.elements.namedItem('landmark').value = 'Próximo ao ponto de referência';
+    for (const field of ['name', 'phone', 'address']) form.elements.namedItem(field).setCustomValidity('');
+    return;
+  }
   const button = event.target.closest('[data-minus], [data-more], [data-remove]');
   if (!button) return;
   const [action, sku] = Object.entries(button.dataset)[0];
@@ -291,35 +411,81 @@ controls.cartBody.addEventListener('click', event => {
   (nextButton || controls.cartBody.querySelector('[data-minus], [data-close]'))?.focus();
 });
 
+function readCheckoutDetails(form) {
+  return Object.fromEntries(['name', 'phone', 'method', 'address', 'landmark'].map(field =>
+    [field, form.elements.namedItem(field).value.trim()]
+  ));
+}
+
+controls.cartBody.addEventListener('change', event => {
+  if (event.target.name === 'method') updateCheckoutEstimate(event.target.form);
+});
+
+controls.cartBody.addEventListener('input', event => {
+  if (event.target.matches('.checkout-fields input')) event.target.setCustomValidity('');
+});
+
+controls.cartBody.addEventListener('submit', event => {
+  const form = event.target;
+  if (form.id !== 'checkout-form') return;
+  event.preventDefault();
+  const details = readCheckoutDetails(form);
+  const phone = details.phone.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
+  form.elements.namedItem('name').setCustomValidity(details.name ? '' : 'Informe o nome.');
+  form.elements.namedItem('phone').setCustomValidity(/^\d{10,11}$/.test(phone) ? '' : 'Informe um telefone com DDD.');
+  form.elements.namedItem('address').setCustomValidity(details.method === 'pickup' || details.address ? '' : 'Informe a rua ou o ramal.');
+  if (!form.reportValidity()) return;
+  checkoutDetails = details;
+  refreshState();
+  reviewedCart = cartSnapshot();
+  cartView = 'review';
+  renderCart();
+  controls.cartTitle.focus();
+});
+
 controls.cartBottom.addEventListener('click', event => {
   const button = event.target.closest('[data-checkout]');
   if (!button) return;
+  const action = button.dataset.checkout;
+  if (action === 'print') {
+    $('printed-order').replaceChildren(controls.cartBody.querySelector('.order-receipt').cloneNode(true));
+    window.print();
+    return;
+  }
   refreshState();
-  if (button.dataset.checkout === 'review') {
-    cartView = 'review';
-    reviewedCart = cartSnapshot();
-  } else if (button.dataset.checkout === 'back') {
+  if (action === 'details' || action === 'edit') {
+    cartView = 'details';
+  } else if (action === 'back') {
+    if ($('checkout-form')) checkoutDetails = readCheckoutDetails($('checkout-form'));
     cartView = 'cart';
   } else if (cartView === 'review') {
     const items = cartItems();
     if (items.length && cartSnapshot() === reviewedCart) {
+      const createdAt = new Date();
+      receipt = { items, details: checkoutDetails, createdAt, code: 'DEMO-' + createdAt.getTime().toString(36).toUpperCase() };
       for (const { product, quantity } of items) {
         state.sold[product.sku] = (state.sold[product.sku] || 0) + quantity;
       }
       state.cart = {};
       saveState();
-      receipt = { total: cartTotal(items), code: 'DEMO-' + Date.now().toString(36).toUpperCase() };
       cartView = 'success';
-    } else {
-      cartView = 'cart';
     }
   }
   renderCatalog();
   updateCartCount();
   renderCart();
-  const focusTarget = controls.cartBody.querySelector('.receipt h3') ||
-    controls.cartBottom.querySelector('[data-checkout]') || controls.cartBody.querySelector('[data-close]');
-  focusTarget?.focus();
+  controls.cartTitle.focus();
+});
+
+window.addEventListener('afterprint', () => $('printed-order').replaceChildren());
+controls.cart.addEventListener('close', () => {
+  if (controls.cart.open) return;
+  checkoutDetails = null;
+  receipt = null;
+  reviewedCart = '';
+  controls.cartBody.replaceChildren();
+  controls.cartBottom.replaceChildren();
+  $('printed-order').replaceChildren();
 });
 
 $('open-code').addEventListener('click', () => {
@@ -362,7 +528,11 @@ window.addEventListener('storage', event => {
   refreshState();
   updateCartCount();
   renderCatalog();
-  if (controls.cart.open) renderCart();
+  if (controls.cart.open) {
+    const form = $('checkout-form');
+    if (form && cartItems().length) updateCheckoutEstimate(form);
+    else renderCart();
+  }
   if (controls.code.open && controls.codeResult.hasChildNodes()) renderCode();
 });
 renderCatalog();

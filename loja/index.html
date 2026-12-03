@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#173f30">
-  <meta name="description" content="Protótipo privado de equipamentos para água, campo e informática em Vila Elim, Moju, Pará.">
+  <meta name="description" content="Demonstração de equipamentos para água, campo e informática em Vila Elim, Moju, Pará.">
   <title>Elim Equipamentos | Vila Elim, Moju – PA</title>
-  <link rel="stylesheet" href="styles.css">
-  <script src="app.js" defer></script>
+  <link rel="stylesheet" href="styles.css?v=3">
+  <script src="app.js?v=3" defer></script>
 </head>
 <body id="inicio">
   <a class="skip-link" href="#catalogo">Pular para o catálogo</a>
   <div class="demo-banner">
     <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>
-    <span><strong>Protótipo privado</strong><span class="demo-dot">·</span> Preços e estoque demonstrativos</span>
+    <span><strong>Loja demonstrativa</strong><span class="demo-dot">·</span> Preços e estoque de exemplo</span>
   </div>
   <header class="header">
     <div class="wrap header-inner">
@@ -87,12 +87,50 @@
 
   <dialog class="drawer" id="cart-dialog" aria-labelledby="cart-title">
     <div class="dialog-header">
-      <div><h2 id="cart-title">Seu carrinho</h2><p>Compra demonstrativa</p></div>
+      <div><h2 id="cart-title" tabindex="-1">Seu carrinho</h2><p id="cart-caption">Compra demonstrativa</p></div>
       <button type="button" class="icon-button" data-close aria-label="Fechar carrinho"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
     </div>
     <div class="cart-body" id="cart-body"></div>
     <div id="cart-bottom" class="cart-bottom"></div>
   </dialog>
+
+  <template id="checkout-template">
+    <form id="checkout-form" class="checkout-form" autocomplete="off">
+      <div class="checkout-intro">
+        <p>Use dados fictícios para testar.</p>
+        <button class="text-button" type="button" data-fill-example>Preencher exemplo</button>
+      </div>
+      <div class="checkout-fields">
+        <label for="checkout-name">Nome <input id="checkout-name" name="name" type="text" required maxlength="100"></label>
+        <label for="checkout-phone">WhatsApp com DDD <input id="checkout-phone" name="phone" type="tel" placeholder="(91) 90000-0000" required maxlength="22"></label>
+      </div>
+      <fieldset class="fulfillment">
+        <legend>Como deseja receber?</legend>
+        <div class="fulfillment-options">
+          <label>
+            <input type="radio" name="method" value="pickup" checked>
+            <svg class="icon" aria-hidden="true"><use href="#i-store"></use></svg>
+            <span><strong>Retirar na loja</strong><small>Grátis · Vila Elim</small></span>
+          </label>
+          <label>
+            <input type="radio" name="method" value="delivery">
+            <svg class="icon" aria-hidden="true"><use href="#i-truck"></use></svg>
+            <span><strong>Receber por entrega</strong><small id="delivery-option-fee"></small></span>
+          </label>
+        </div>
+      </fieldset>
+      <fieldset class="checkout-fields delivery-fields" id="delivery-fields" hidden disabled>
+        <legend>Endereço de entrega em Vila Elim</legend>
+        <label for="checkout-address">Rua ou ramal e número
+          <input id="checkout-address" name="address" type="text" placeholder="Use s/n se não houver número" required maxlength="160">
+        </label>
+        <label for="checkout-landmark"><span>Ponto de referência <span class="optional">(opcional)</span></span>
+          <input id="checkout-landmark" name="landmark" type="text" maxlength="120">
+        </label>
+      </fieldset>
+    </form>
+  </template>
+  <div id="printed-order" aria-hidden="true"></div>
 
   <dialog class="modal" id="code-dialog" aria-labelledby="code-title">
     <div class="dialog-header">
@@ -138,6 +176,8 @@
     <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+    <symbol id="i-store" viewBox="0 0 24 24"><path d="M4 10v11h16V10M3 10l2-6h14l2 6M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M10 21v-6h4v6"/></symbol>
+    <symbol id="i-truck" viewBox="0 0 24 24"><path d="M3 17V6h12v11H9m6 0h2m4 0h1v-5l-3-3h-4M3 17h2"/><circle cx="7" cy="17" r="2"/><circle cx="19" cy="17" r="2"/></symbol>
   </svg>
 </body>
 </html>
